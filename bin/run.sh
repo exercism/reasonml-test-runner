@@ -24,39 +24,40 @@ fi
 slug="$1"
 input_dir="${2%/}"
 output_dir="${3%/}"
-root_dir=$(realpath $(dirname "$0")/..)
+root_dir=$(realpath "$(dirname "$0")/..")
 results_file="${output_dir}/results.json"
 
 # Create the output directory if it doesn't exist
-mkdir -p "${output_dir}"
+mkdir -p "${output_dir}" || exit 1
 
 echo "${slug}: testing..."
 
-pushd "${input_dir}" > /dev/null
+work_dir=$(mktemp -d) || exit 1
+trap 'rm -rf "${work_dir}"' EXIT
 
-cp -r "${root_dir}/node_modules" .
-
-# Run the tests for the provided implementation file and redirect stdout and
-# stderr to capture it
-test_output=$(npm run build 2>&1 && COLUMNS=1000 npm run test:ci -- --color 2>&1)
-exit_code=$?
-
-popd > /dev/null
-
-# Write the results.json file based on the exit code of the command that was
-# just executed that tested the implementation file
-if [ $exit_code -eq 0 ]; then
-    jq -n '{version: 1, status: "pass"}' > ${results_file}
-else
-    # Sanitize the output
-    sanitized_test_output=$(printf "${test_output}" | sed -n '/processTicksAndRejections/d; /npm ERR/q; p')
-    if [[ "${sanitized_test_output}" =~ "--color" ]]; then
-        sanitized_test_output=$(printf "${sanitized_test_output}" | sed -n '1,/--color/!p')
+# Build and test a copy of the submission.
+if test_output=$(
+    exec 2>&1
+    cp -R "${input_dir}/src" "${input_dir}/__tests__" "${work_dir}/" || exit 1
+    if [[ -f "${input_dir}/bsconfig.json" && ! -f "${input_dir}/dune-project" ]]; then
+        cp "${input_dir}/bsconfig.json" "${work_dir}/" &&
+        cd "${work_dir}" &&
+        mkdir -p node_modules/@glennsl &&
+        ln -s "${root_dir}/node_modules/bs-platform" node_modules/bs-platform &&
+        cp -R "${root_dir}/node_modules/@glennsl/bs-jest" node_modules/@glennsl/ &&
+        "${root_dir}/node_modules/.bin/bsb" -make-world || exit 1
     else
-        sanitized_test_output=$(printf "${sanitized_test_output}" | sed -n '/^FAILED:/,$p')
+        cp "${root_dir}/dune" "${root_dir}/dune-project" "${work_dir}/" &&
+        cd "${work_dir}" &&
+        DUNE_CACHE=disabled dune build --profile release --display quiet @melange &&
+        cd _build/default/output || exit 1
     fi
-
-    jq -n --arg output "${sanitized_test_output}" '{version: 1, status: "fail", message: $output}' > ${results_file}
-fi
+    COLUMNS=1000 "${root_dir}/node_modules/.bin/jest" \
+        --config '{}' --ci --bail --no-cache --runInBand --env=node --color
+); then
+    jq -n '{version: 1, status: "pass"}' > "${results_file}"
+else
+    jq -n --arg output "${test_output//"$work_dir"/"$input_dir"}" '{version: 1, status: "fail", message: $output}' > "${results_file}"
+fi || exit 1
 
 echo "${slug}: done"

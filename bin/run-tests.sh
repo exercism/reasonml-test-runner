@@ -12,26 +12,29 @@
 # ./bin/run-tests.sh
 
 exit_code=0
+output_dir=$(mktemp -d) || exit 1
+trap 'rm -rf "${output_dir}"' EXIT
 
 # Iterate over all test directories
 for test_dir in tests/*; do
+    expected_results_file_path="${test_dir}/expected_results.json"
+    [ -f "${expected_results_file_path}" ] || continue
+
     test_dir_name=$(basename "${test_dir}")
     test_dir_path=$(realpath "${test_dir}")
-    results_file_path="${test_dir_path}/results.json"
-    expected_results_file_path="${test_dir_path}/expected_results.json"
+    results_file_path="${output_dir}/results.json"
 
-    bin/run.sh "${test_dir_name}" "${test_dir_path}" "${test_dir_path}"
+    if ! bin/run.sh "${test_dir_name}" "${test_dir_path}" "${output_dir}"; then
+        exit_code=1
+        continue
+    fi
 
     # Normalize the results file by 
     # removing test durations,
-    # normalizing container paths,
-    # normalizing reported Jest file names,
     # removing line and column numbers,
     # and removing the Jest time duration summary.
     sed -i -E \
         -e 's/ \([0-9]+ ms\)//g' \
-        -e 's|/opt/test-runner/tests/[^/]+/|/solution/|g' \
-        -e 's/jest\.bs\.js/jest.js/g' \
         -e 's/(:[0-9]+)+//g' \
         -e 's/\\n(\\u001b|\x1b)\[1mTime:[^\\n]*//g' \
         -e 's/\x1b\[22m +[0-9.]+[[:space:]]*s//g' \

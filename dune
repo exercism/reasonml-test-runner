@@ -1,0 +1,10 @@
+(dirs src __tests__)
+
+(include_subdirs unqualified)
+
+(melange.emit
+ (target output)
+ (module_systems commonjs)
+ ; Use the driver shipped with Melange so submissions need no native linker.
+ (compile_flags (:standard -ppx melppx))
+ (libraries melange.belt melange-jest.jest))

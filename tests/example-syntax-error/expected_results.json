@@ -1,5 +1,5 @@
 {
   "version": 1,
   "status": "fail",
-  "message": "FAILED: src/Leap-Leap.cmj\n\n  We've found a bug for you!\n  /solution/src/Leap.re-10\n  \n  1 │ lettTTT @#hjqwe\n  \n  The value @# can't be found\n  \nFAILED: cannot make progress due to previous errors."
+  "message": "File \"src/Leap.re\", line 1, characters 8-10:\n1 | lettTTT @#hjqwe\n            ^^\nError: '@#' is not a valid value identifier."
 }

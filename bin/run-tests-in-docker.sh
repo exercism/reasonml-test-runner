@@ -20,7 +20,7 @@ docker build --rm -t exercism/reasonml-test-runner .
 docker run \
     --network none \
     --read-only \
-    --mount type=bind,src="${PWD}/tests",dst=/opt/test-runner/tests \
+    --mount type=bind,src="${PWD}/tests",dst=/opt/test-runner/tests,readonly \
     --mount type=tmpfs,dst=/tmp \
     --workdir /opt/test-runner \
     --entrypoint /opt/test-runner/bin/run-tests.sh \

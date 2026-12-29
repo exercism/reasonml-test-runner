@@ -4,3 +4,4 @@ tests/**/lib/
 tests/**/*.js
 tests/**/.merlin
 node_modules/
+_opam/
